@@ -34,9 +34,19 @@ ANALYTICS_USER=admin
 ANALYTICS_PASSWORD=$PASS
 DEEPSEEK_API_KEY=
 DEEPSEEK_MODEL=deepseek-chat
-KV_API_MODE=existing
 EOF
 fi
+if ! grep -Eq '^DEEPSEEK_API_KEY=.+$' "$ENVFILE"; then
+  if ! IFS= read -r -s -p 'Введите ключ DeepSeek API (ввод скрыт): ' DTAAS_DEEPSEEK_KEY </dev/tty; then
+    echo 'Нужен ключ DeepSeek API. Укажите его в /etc/dtaas-platform.env и повторите установку.'; exit 1
+  fi
+  printf '\n'
+  if [[ ! "$DTAAS_DEEPSEEK_KEY" =~ ^sk-[A-Za-z0-9_-]{10,}$ ]]; then echo 'Неверный формат ключа DeepSeek.'; exit 1; fi
+  sed -i '/^DEEPSEEK_API_KEY=/d' "$ENVFILE"
+  printf 'DEEPSEEK_API_KEY=%s\n' "$DTAAS_DEEPSEEK_KEY" >> "$ENVFILE"
+  unset DTAAS_DEEPSEEK_KEY
+fi
+chmod 600 "$ENVFILE"
 RELEASE="$APP/releases/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 install -d "$RELEASE"
 tar -C "$SOURCE" --exclude=.git --exclude=.env --exclude=data --exclude=node_modules --exclude=artifacts -cf - . | tar -C "$RELEASE" -xf -
@@ -70,14 +80,13 @@ EOF
 systemctl daemon-reload
 systemctl enable dtaas-platform
 systemctl restart dtaas-platform
-for i in {1..15}; do if curl -fsS http://127.0.0.1:3210/api/kv/status >/dev/null; then break; fi; sleep 1; done
-if ! curl -fsS http://127.0.0.1:3210/api/kv/status >/dev/null; then
+for i in {1..15}; do if curl -fsS http://127.0.0.1:3210/api/kv/health >/dev/null; then break; fi; sleep 1; done
+if ! curl -fsS http://127.0.0.1:3210/api/kv/health >/dev/null; then
   if [[ -f "$APP/previous-release" ]]; then PREVIOUS=$(cat "$APP/previous-release"); ln -sfn "$PREVIOUS" "$APP/current"; systemctl restart dtaas-platform; fi
   echo 'Проверка запуска не пройдена. Посмотрите journalctl -u dtaas-platform.'; exit 1
 fi
 install -d /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/snippets
-# Preserve the existing working KV service until a backend migration is requested.
-if grep -q '^KV_API_MODE=local$' "$ENVFILE"; then
+# Both the website and the working KV agent run on this server.
 cat > /etc/nginx/snippets/dtaas-kv.conf <<'EOF'
 location /api/kv/ {
     proxy_pass http://127.0.0.1:3210;
@@ -86,19 +95,6 @@ location /api/kv/ {
     proxy_read_timeout 60s;
 }
 EOF
-else
-cat > /etc/nginx/snippets/dtaas-kv.conf <<'EOF'
-location /api/kv/ {
-    proxy_pass https://dtaas-kv-api.onrender.com/api/kv/;
-    proxy_ssl_server_name on;
-    proxy_ssl_verify on;
-    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
-    proxy_set_header Host dtaas-kv-api.onrender.com;
-    proxy_set_header Origin "";
-    proxy_read_timeout 60s;
-}
-EOF
-fi
 if [[ ! -f /etc/nginx/sites-available/dtaas-platform.conf ]]; then
 cat > /etc/nginx/sites-available/dtaas-platform.conf <<'EOF'
 server {
