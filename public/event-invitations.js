@@ -35,7 +35,8 @@ export function initEventInvitations({events,notify}){
   const button=event.target.closest('[data-copy-invitation]');if(!button)return;
   event.preventDefault();event.stopImmediatePropagation();const item=events.find(item=>item.id===button.dataset.copyInvitation);if(!item)return;
   const text=invitationText(item,location.href);
-  if(await copy(text)){notify('Приглашение скопировано');const label=button.querySelector('[data-invite-label]');if(label){label.textContent='Скопировано';setTimeout(()=>{if(label.isConnected)label.textContent='Скопировать приглашение';},1800);}}
-  else showManual(text);
+  if(await copy(text)){window.dtaasTrack?.('invitation_copied',item.id);notify('Приглашение скопировано');const label=button.querySelector('[data-invite-label]');if(label){label.textContent='Скопировано';setTimeout(()=>{if(label.isConnected)label.textContent='Скопировать приглашение';},1800);}}
+  else {window.dtaasTrack?.('invitation_manual',item.id);showManual(text);}
  },true);
 }
+
