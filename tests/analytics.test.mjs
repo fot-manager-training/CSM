@@ -45,6 +45,8 @@ export async function verifyAnalytics(){
   const csv=await request(base+'/api/analytics/export.csv',{headers:auth});assert.equal(csv.status,200);assert.match(await csv.text(),/invitation_copied/);
   // Logs contain only the selected event fields.
   const log=await readFile(path.join(directory,'2026-12-04.jsonl'),'utf8');assert.doesNotMatch(log,/test-password|127\.0\.0\.1|Authorization/);
+  time=Date.parse('2026-12-01T10:00:00Z');await post(event(randomUUID()));
+  time=Date.parse('2026-12-31T10:00:00Z');r=await report();assert.equal(r.mau,2);assert.equal(r.calendarMonthActive,3);
  } finally {await rm(directory,{recursive:true,force:true});}
 }
 export async function verifyAnalyticsClient(){

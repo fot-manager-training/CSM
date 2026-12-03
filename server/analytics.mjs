@@ -16,14 +16,15 @@ export function createAnalytics({directory, username='admin', password='', now=D
     await ready; await writes;
     const today=moscowDay(now()), first=shiftDay(today,-29), month=today.slice(0,7)+'-01';
     const days=new Map(), actions=new Map(), all=new Set(), calendar=new Set(), sections=new Map(), seen=new Set();
-    const files=(await readdir(directory)).filter(f=>/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)&&f.slice(0,10)>=first&&f.slice(0,10)<=today).sort();
+    const scanFrom=month<first?month:first;
+    const files=(await readdir(directory)).filter(f=>/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)&&f.slice(0,10)>=scanFrom&&f.slice(0,10)<=today).sort();
     for (const file of files) {
       const lines=createInterface({input:createReadStream(path.join(directory,file)),crlfDelay:Infinity});
       for await (const line of lines) {
         let e;try{e=JSON.parse(line);}catch{continue;}
         if(!uuid.test(e.visitor||'')||seen.has(e.id))continue;seen.add(e.id);
-        const day=moscowDay(e.time);if(day<first||day>today)continue;
-        const visitors=days.get(day)||new Set();visitors.add(e.visitor);days.set(day,visitors);all.add(e.visitor);if(day>=month)calendar.add(e.visitor);
+        const day=moscowDay(e.time);if(day>today)continue;if(day>=month)calendar.add(e.visitor);if(day<first)continue;
+        const visitors=days.get(day)||new Set();visitors.add(e.visitor);days.set(day,visitors);all.add(e.visitor);
         const key=JSON.stringify([e.name,e.page,e.target]), a=actions.get(key)||{name:e.name,page:e.page,target:e.target,count:0,visitors:new Set()};a.count++;a.visitors.add(e.visitor);actions.set(key,a);
         const s=sections.get(e.page)||{page:e.page,views:0,visitors:new Set()};if(e.name==='page_view')s.views++;s.visitors.add(e.visitor);sections.set(e.page,s);
       }
