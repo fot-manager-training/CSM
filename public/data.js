@@ -111,8 +111,8 @@ export const events = [
   },
   {
     "id": "royal",
-    "title": "Королевский Акселератор",
-    "posterTitle": "Королевский<br>Акселератор",
+    "title": "Акселератор",
+    "posterTitle": "Акселератор",
     "city": "Санкт-Петербург",
     "category": "accelerator",
     "type": "Акселератор",
